@@ -36,6 +36,6 @@ Keep **CONTRIBUTING.md** accurate if contribution or review steps change.
 
 - **Go module path**: `parbin/backend` (`backend/go.mod`).
 - **Frontend imports**: `@/` → `src/`.
-- **Auth**: Session cookie + `credentials: "include"`; do not document API keys for browser calls unless the project adds them.
+- **Auth**: Session cookie + `credentials: "include"`; sessions are only issued after TOTP MFA. Do not document API keys for browser calls unless the project adds them.
 
 If unsure about API behavior, prefer reading `backend/internal/httpapi/router.go` and `internal/service` over guessing.

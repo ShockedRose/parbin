@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 const admin = {
   id: "adm_e2e",
   email: "admin@parbin.local",
+  mfaEnabled: true,
   createdAt: "2026-01-01T12:00:00Z",
 }
 

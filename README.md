@@ -27,6 +27,8 @@ Parbin is split into:
 - `POST /api/admin/event-suggestions/:id/approve` to convert a suggestion into an event
 - `POST /api/admin/event-suggestions/:id/reject` to reject a suggestion
 - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` for cookie-based admin auth
+- `POST /api/auth/mfa/setup`, `POST /api/auth/mfa/setup/confirm`, `POST /api/auth/mfa/verify` for TOTP enrollment and verification
+- `POST /api/auth/mfa/disable`, `POST /api/auth/mfa/reset` for admin-managed authenticator changes
 
 ## Roadmap
 
@@ -73,6 +75,8 @@ pnpm db:up
 | `SESSION_SECRET` | Yes | None | Secret used to sign and validate session data. |
 | `SESSION_TTL` | No | `7d` in code, `2h` in `backend/.env.example` | Session lifetime parsed as a Go duration string. |
 | `SESSION_SECURE_COOKIES` | No | `false` | Enables the `Secure` cookie flag when set to `true`. |
+| `MFA_ISSUER` | No | `Parbin` | Issuer name shown in authenticator apps for admin TOTP enrollment. |
+| `MFA_CHALLENGE_TTL` | No | `5m` | Lifetime of the short-lived token issued between the password and authenticator steps, parsed as a Go duration string. |
 | `SEED_ADMIN_AUTO_PROVISION` | No | `true` | Automatically creates the seed admin account on boot. |
 | `SEED_ADMIN_EMAIL` | No | `admin@parbin.local` | Email for the seed admin account. |
 | `SEED_ADMIN_PASSWORD` | No | `change-me-123` | Password for the seed admin account. |
@@ -182,6 +186,7 @@ Set `E2E_BASE_URL` to point the suite at an already-running app instead of the a
 - The event scraper workflow (`.github/workflows/event-scraper.yml`) runs only when started manually from the Actions tab. Set the `PARBIN_API_URL` repository secret, and optionally the `SCRAPER_TIMEOUT_MS` and `LOG_LEVEL` repository variables, under Settings → Secrets and variables → Actions. `SCRAPER_HEADLESS` is forced to `true` in that workflow.
 - The backend auto-runs SQL migrations on startup.
 - A seed admin is auto-provisioned on boot when `SEED_ADMIN_AUTO_PROVISION=true`.
+- Admin sign-in uses an authenticator app (TOTP). The first login of an admin without MFA is redirected to a setup screen and no session is issued until enrollment is confirmed. Migration `004_admin_mfa.sql` clears existing sessions once.
 - `pnpm dev:all` runs `pnpm db:seed` before the dev servers. That script ensures the seed admin, 20 tags, and 20 events (5 past, 14 on later days, and 1 that starts today in `APP_TIMEZONE`).
 - Event timestamps and the upcoming/past day boundary use the backend `APP_TIMEZONE` setting, which defaults to `America/Panama`.
 - Helpful local command: `pnpm db:down`

@@ -49,5 +49,17 @@ export interface EventSuggestion extends MeetupEvent {
 export interface AdminSession {
   id: string
   email: string
+  mfaEnabled: boolean
   createdAt: string
+}
+
+export interface MfaChallenge {
+  token: string
+  setupRequired: boolean
+  expiresAt: string
+}
+
+export interface MfaSetup {
+  secret: string
+  otpauthUrl: string
 }

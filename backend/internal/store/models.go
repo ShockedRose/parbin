@@ -46,10 +46,13 @@ type EventSuggestion struct {
 }
 
 type Admin struct {
-	ID           string    `json:"id"`
-	Email        string    `json:"email"`
-	PasswordHash string    `json:"-"`
-	CreatedAt    time.Time `json:"createdAt"`
+	ID            string     `json:"id"`
+	Email         string     `json:"email"`
+	PasswordHash  string     `json:"-"`
+	MFAEnabled    bool       `json:"mfaEnabled"`
+	MFASecret     *string    `json:"-"`
+	MFAEnrolledAt *time.Time `json:"-"`
+	CreatedAt     time.Time  `json:"createdAt"`
 }
 
 type Session struct {

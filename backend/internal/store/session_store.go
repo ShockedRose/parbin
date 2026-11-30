@@ -53,9 +53,16 @@ func (s *SessionStore) DeleteExpired(ctx context.Context) error {
 	return nil
 }
 
+func (s *SessionStore) DeleteByAdminID(ctx context.Context, adminID string) error {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE admin_id = $1`, adminID); err != nil {
+		return fmt.Errorf("delete sessions by admin: %w", err)
+	}
+	return nil
+}
+
 func (s *SessionStore) GetAdminByHash(ctx context.Context, tokenHash string) (Admin, error) {
 	const query = `
-		SELECT a.id, a.email, a.password_hash, a.created_at
+		SELECT a.id, a.email, a.password_hash, a.mfa_enabled, a.mfa_secret, a.mfa_enrolled_at, a.created_at
 		FROM sessions s
 		JOIN admins a ON a.id = s.admin_id
 		WHERE s.token_hash = $1
@@ -67,6 +74,9 @@ func (s *SessionStore) GetAdminByHash(ctx context.Context, tokenHash string) (Ad
 		&admin.ID,
 		&admin.Email,
 		&admin.PasswordHash,
+		&admin.MFAEnabled,
+		&admin.MFASecret,
+		&admin.MFAEnrolledAt,
 		&admin.CreatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

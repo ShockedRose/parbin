@@ -19,7 +19,7 @@ func NewAdminStore(pool *pgxpool.Pool) *AdminStore {
 
 func (s *AdminStore) GetByEmail(ctx context.Context, email string) (Admin, error) {
 	const query = `
-		SELECT id, email, password_hash, created_at
+		SELECT id, email, password_hash, mfa_enabled, mfa_secret, mfa_enrolled_at, created_at
 		FROM admins
 		WHERE email = $1
 	`
@@ -29,6 +29,9 @@ func (s *AdminStore) GetByEmail(ctx context.Context, email string) (Admin, error
 		&admin.ID,
 		&admin.Email,
 		&admin.PasswordHash,
+		&admin.MFAEnabled,
+		&admin.MFASecret,
+		&admin.MFAEnrolledAt,
 		&admin.CreatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -42,7 +45,7 @@ func (s *AdminStore) GetByEmail(ctx context.Context, email string) (Admin, error
 
 func (s *AdminStore) GetByID(ctx context.Context, id string) (Admin, error) {
 	const query = `
-		SELECT id, email, password_hash, created_at
+		SELECT id, email, password_hash, mfa_enabled, mfa_secret, mfa_enrolled_at, created_at
 		FROM admins
 		WHERE id = $1
 	`
@@ -52,6 +55,9 @@ func (s *AdminStore) GetByID(ctx context.Context, id string) (Admin, error) {
 		&admin.ID,
 		&admin.Email,
 		&admin.PasswordHash,
+		&admin.MFAEnabled,
+		&admin.MFASecret,
+		&admin.MFAEnrolledAt,
 		&admin.CreatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -61,6 +67,48 @@ func (s *AdminStore) GetByID(ctx context.Context, id string) (Admin, error) {
 	}
 
 	return admin, nil
+}
+
+func (s *AdminStore) SetMFASecret(ctx context.Context, id, encryptedSecret string) error {
+	const query = `
+		UPDATE admins
+		SET mfa_secret = $2, mfa_enabled = FALSE, mfa_enrolled_at = NULL
+		WHERE id = $1
+	`
+
+	if _, err := s.pool.Exec(ctx, query, id, encryptedSecret); err != nil {
+		return fmt.Errorf("set admin mfa secret: %w", err)
+	}
+
+	return nil
+}
+
+func (s *AdminStore) EnableMFA(ctx context.Context, id string) error {
+	const query = `
+		UPDATE admins
+		SET mfa_enabled = TRUE, mfa_enrolled_at = NOW()
+		WHERE id = $1
+	`
+
+	if _, err := s.pool.Exec(ctx, query, id); err != nil {
+		return fmt.Errorf("enable admin mfa: %w", err)
+	}
+
+	return nil
+}
+
+func (s *AdminStore) ClearMFA(ctx context.Context, id string) error {
+	const query = `
+		UPDATE admins
+		SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_enrolled_at = NULL
+		WHERE id = $1
+	`
+
+	if _, err := s.pool.Exec(ctx, query, id); err != nil {
+		return fmt.Errorf("clear admin mfa: %w", err)
+	}
+
+	return nil
 }
 
 func (s *AdminStore) EnsureSeedAdmin(ctx context.Context, email, passwordHash string) error {

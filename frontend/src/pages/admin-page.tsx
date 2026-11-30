@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AdminLoginCard } from "@/components/admin-login-card"
+import { AdminSecurityCard } from "@/components/admin-security-card"
 import { EventFormPanel } from "@/components/event-form-panel"
 import { PageHeader } from "@/components/page-header"
 import { SuggestionPreviewDialog } from "@/components/suggestion-preview-dialog"
@@ -280,6 +281,8 @@ export function AdminPage() {
               </div>
             )}
           </section>
+
+          <AdminSecurityCard />
 
           <SuggestionPreviewDialog
             suggestion={previewSuggestion}
