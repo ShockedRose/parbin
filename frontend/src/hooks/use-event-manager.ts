@@ -33,6 +33,11 @@ import {
   resetAnalytics,
   trackEvent,
 } from "@/lib/analytics"
+import {
+  addHoursToDateTimeLocalValue,
+  DEFAULT_EVENT_DURATION_HOURS,
+  defaultEventDateRange,
+} from "@/lib/event-dates"
 import { queryKeys } from "@/lib/query-keys"
 import type {
   AdminSession,
@@ -49,15 +54,36 @@ interface LoginFormState {
   password: string
 }
 
-const emptyEventForm: EventFormFields = {
-  title: "",
-  description: "",
-  date: "",
-  endDate: "",
-  location: "",
-  sourceEventPage: "",
-  image: "",
-  tags: [],
+function createEmptyEventForm(): EventFormFields {
+  return {
+    title: "",
+    description: "",
+    ...defaultEventDateRange(),
+    location: "",
+    sourceEventPage: "",
+    image: "",
+    tags: [],
+  }
+}
+
+function applyEventFormField<K extends keyof EventFormFields>(
+  form: EventFormFields,
+  field: K,
+  value: EventFormFields[K]
+): EventFormFields {
+  if (field === "date") {
+    const date = value as string
+
+    return {
+      ...form,
+      date,
+      endDate: date
+        ? addHoursToDateTimeLocalValue(date, DEFAULT_EVENT_DURATION_HOURS)
+        : form.endDate,
+    }
+  }
+
+  return { ...form, [field]: value }
 }
 
 const emptyLoginForm: LoginFormState = {
@@ -104,9 +130,10 @@ async function fetchSession(): Promise<AdminSession | null> {
 export function useEventManager() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [eventForm, setEventForm] = useState<EventFormFields>(emptyEventForm)
+  const [eventForm, setEventForm] =
+    useState<EventFormFields>(createEmptyEventForm)
   const [suggestionForm, setSuggestionForm] =
-    useState<EventFormFields>(emptyEventForm)
+    useState<EventFormFields>(createEmptyEventForm)
   const [loginForm, setLoginForm] = useState<LoginFormState>(emptyLoginForm)
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null)
   const [mfaSetup, setMfaSetup] = useState<MfaSetup | null>(null)
@@ -152,7 +179,7 @@ export function useEventManager() {
   const createEventMutation = useMutation({
     mutationFn: () => createEventRequest(toPayload(eventForm)),
     onSuccess: (created) => {
-      setEventForm(emptyEventForm)
+      setEventForm(createEmptyEventForm())
       setNoticeKey("notices.eventPublished")
       trackEvent(AnalyticsEvent.EventCreated, {
         event_id: created.id,
@@ -168,7 +195,7 @@ export function useEventManager() {
   const createSuggestionMutation = useMutation({
     mutationFn: () => createSuggestionRequest(toPayload(suggestionForm)),
     onSuccess: (created) => {
-      setSuggestionForm(emptyEventForm)
+      setSuggestionForm(createEmptyEventForm())
       setNoticeKey("notices.suggestionSubmitted")
       trackEvent(AnalyticsEvent.SuggestionSubmitted, {
         suggestion_id: created.id,
@@ -449,14 +476,14 @@ export function useEventManager() {
     field: K,
     value: EventFormFields[K]
   ) => {
-    setEventForm((prev) => ({ ...prev, [field]: value }))
+    setEventForm((prev) => applyEventFormField(prev, field, value))
   }
 
   const updateSuggestionField = <K extends keyof EventFormFields>(
     field: K,
     value: EventFormFields[K]
   ) => {
-    setSuggestionForm((prev) => ({ ...prev, [field]: value }))
+    setSuggestionForm((prev) => applyEventFormField(prev, field, value))
   }
 
   const updateLoginField = (field: keyof LoginFormState, value: string) => {
