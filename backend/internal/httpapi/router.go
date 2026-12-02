@@ -38,6 +38,19 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
+type mfaSetupRequest struct {
+	MFAToken string `json:"mfaToken"`
+}
+
+type mfaCodeRequest struct {
+	MFAToken string `json:"mfaToken"`
+	Code     string `json:"code"`
+}
+
+type mfaDisableRequest struct {
+	Code string `json:"code"`
+}
+
 type tagResponse struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -106,10 +119,15 @@ func NewRouter(cfg config.Config, authService *service.AuthService, eventService
 	api.POST("/event-suggestions", server.createSuggestion)
 	api.POST("/auth/login", server.login)
 	api.POST("/auth/logout", server.logout)
+	api.POST("/auth/mfa/setup", server.beginMFASetup)
+	api.POST("/auth/mfa/setup/confirm", server.confirmMFASetup)
+	api.POST("/auth/mfa/verify", server.verifyMFA)
 	api.GET("/auth/me", server.requireAdmin(), server.me)
 
 	admin := api.Group("/")
 	admin.Use(server.requireAdmin())
+	admin.POST("/auth/mfa/disable", server.disableMFA)
+	admin.POST("/auth/mfa/reset", server.resetMFA)
 	admin.POST("/events", server.createEvent)
 	admin.PUT("/events/:id", server.updateEvent)
 	admin.GET("/admin/dashboard", server.getDashboard)
@@ -319,7 +337,52 @@ func (s *Server) login(c *gin.Context) {
 		return
 	}
 
-	admin, token, expiresAt, err := s.authService.Login(c.Request.Context(), req.Email, req.Password)
+	result, err := s.authService.Login(c.Request.Context(), req.Email, req.Password)
+	if err != nil {
+		handleServiceError(c, err)
+		return
+	}
+
+	if result.MFARequired {
+		c.JSON(http.StatusOK, mfaChallengeResponse(result))
+		return
+	}
+
+	setSessionCookie(c, s.cfg, result.Token, result.ExpiresAt)
+	c.JSON(http.StatusOK, gin.H{"admin": sanitizeAdmin(result.Admin)})
+}
+
+func (s *Server) beginMFASetup(c *gin.Context) {
+	var req mfaSetupRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	secret, otpauthURL, err := s.authService.BeginMFASetup(c.Request.Context(), req.MFAToken)
+	if err != nil {
+		handleServiceError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"secret":     secret,
+		"otpauthUrl": otpauthURL,
+	})
+}
+
+func (s *Server) confirmMFASetup(c *gin.Context) {
+	var req mfaCodeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	admin, token, expiresAt, err := s.authService.ConfirmMFASetup(
+		c.Request.Context(),
+		req.MFAToken,
+		req.Code,
+	)
 	if err != nil {
 		handleServiceError(c, err)
 		return
@@ -327,6 +390,62 @@ func (s *Server) login(c *gin.Context) {
 
 	setSessionCookie(c, s.cfg, token, expiresAt)
 	c.JSON(http.StatusOK, gin.H{"admin": sanitizeAdmin(admin)})
+}
+
+func (s *Server) verifyMFA(c *gin.Context) {
+	var req mfaCodeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	admin, token, expiresAt, err := s.authService.VerifyMFA(
+		c.Request.Context(),
+		req.MFAToken,
+		req.Code,
+	)
+	if err != nil {
+		handleServiceError(c, err)
+		return
+	}
+
+	setSessionCookie(c, s.cfg, token, expiresAt)
+	c.JSON(http.StatusOK, gin.H{"admin": sanitizeAdmin(admin)})
+}
+
+func (s *Server) disableMFA(c *gin.Context) {
+	var req mfaDisableRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	admin := currentAdmin(c)
+	if err := s.authService.DisableMFA(c.Request.Context(), admin.ID, req.Code); err != nil {
+		handleServiceError(c, err)
+		return
+	}
+
+	clearSessionCookie(c, s.cfg)
+	c.Status(http.StatusNoContent)
+}
+
+func (s *Server) resetMFA(c *gin.Context) {
+	var req mfaDisableRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	admin := currentAdmin(c)
+	result, err := s.authService.ResetMFA(c.Request.Context(), admin.ID, req.Code)
+	if err != nil {
+		handleServiceError(c, err)
+		return
+	}
+
+	clearSessionCookie(c, s.cfg)
+	c.JSON(http.StatusOK, mfaChallengeResponse(result))
 }
 
 func (s *Server) logout(c *gin.Context) {
@@ -373,9 +492,18 @@ func currentAdmin(c *gin.Context) store.Admin {
 
 func sanitizeAdmin(admin store.Admin) gin.H {
 	return gin.H{
-		"id":        admin.ID,
-		"email":     admin.Email,
-		"createdAt": admin.CreatedAt.Format(time.RFC3339),
+		"id":         admin.ID,
+		"email":      admin.Email,
+		"mfaEnabled": admin.MFAEnabled,
+		"createdAt":  admin.CreatedAt.Format(time.RFC3339),
+	}
+}
+
+func mfaChallengeResponse(result service.LoginResult) gin.H {
+	return gin.H{
+		"mfaToken":         result.MFAToken,
+		"mfaSetupRequired": result.MFASetupRequired,
+		"expiresAt":        result.MFATokenExpiresAt.Format(time.RFC3339),
 	}
 }
 
@@ -458,6 +586,12 @@ func handleServiceError(c *gin.Context, err error) {
 		respondError(c, http.StatusBadRequest, trimErrorPrefix(err.Error()))
 	case errors.Is(err, service.ErrInvalidCredentials):
 		respondError(c, http.StatusUnauthorized, "invalid credentials")
+	case errors.Is(err, service.ErrInvalidMFACode):
+		respondError(c, http.StatusUnauthorized, "invalid authentication code")
+	case errors.Is(err, service.ErrMFATokenInvalid):
+		respondError(c, http.StatusUnauthorized, "authentication challenge expired, sign in again")
+	case errors.Is(err, service.ErrMFALockedOut):
+		respondError(c, http.StatusTooManyRequests, "too many authentication attempts")
 	case errors.Is(err, service.ErrUnauthorized):
 		respondError(c, http.StatusUnauthorized, "authentication required")
 	case errors.Is(err, store.ErrNotFound):

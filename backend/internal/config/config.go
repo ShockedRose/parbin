@@ -20,6 +20,8 @@ type Config struct {
 	SessionSecret          string
 	SessionTTL             time.Duration
 	SessionSecureCookies   bool
+	MFAIssuer              string
+	MFAChallengeTTL        time.Duration
 	SeedAdminEmail         string
 	SeedAdminPassword      string
 	SeedAdminAutoProvision bool
@@ -44,6 +46,8 @@ func Load() (Config, error) {
 		SessionSecret:          getEnv("SESSION_SECRET", ""),
 		SessionTTL:             getEnvDuration("SESSION_TTL", 7*24*time.Hour),
 		SessionSecureCookies:   getEnvBool("SESSION_SECURE_COOKIES", false),
+		MFAIssuer:              getEnv("MFA_ISSUER", "Parbin"),
+		MFAChallengeTTL:        getEnvDuration("MFA_CHALLENGE_TTL", 5*time.Minute),
 		SeedAdminEmail:         getEnv("SEED_ADMIN_EMAIL", "admin@parbin.local"),
 		SeedAdminPassword:      getEnv("SEED_ADMIN_PASSWORD", "change-me-123"),
 		SeedAdminAutoProvision: getEnvBool("SEED_ADMIN_AUTO_PROVISION", true),

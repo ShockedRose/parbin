@@ -48,7 +48,15 @@ func main() {
 	dashboardStore := store.NewDashboardStore(pool)
 	tagStore := store.NewTagStore(pool)
 
-	authService := service.NewAuthService(adminStore, sessionStore, cfg.SessionSecret, cfg.SessionTTL)
+	authService := service.NewAuthService(
+		adminStore,
+		sessionStore,
+		cfg.SessionSecret,
+		cfg.SessionTTL,
+		cfg.MFAIssuer,
+		cfg.MFAChallengeTTL,
+		service.NewNoopMFAGuard(),
+	)
 	eventService := service.NewEventService(eventStore, suggestionStore, dashboardStore, tagStore, cfg.Location, cfg.AppTimezone)
 
 	if err := authService.CleanupExpiredSessions(ctx); err != nil {

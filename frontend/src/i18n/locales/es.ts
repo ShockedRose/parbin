@@ -94,6 +94,22 @@ export const es = {
       previewHint:
         "Así se verá la sugerencia en la página pública del evento. Aprueba para publicarla o rechaza para descartarla.",
       previewClose: "Cerrar vista previa",
+      security: {
+        title: "Autenticación de dos factores",
+        description:
+          "Administra la app de autenticación usada para iniciar sesión en esta cuenta.",
+        reset: "Restablecer autenticador",
+        disable: "Desactivar MFA",
+        resetTitle: "Restablecer app de autenticación",
+        resetDescription:
+          "Ingresa tu código actual. Configurarás un nuevo autenticador antes de volver a iniciar sesión.",
+        disableTitle: "Desactivar autenticación de dos factores",
+        disableDescription:
+          "Ingresa tu código actual. Se cerrará tu sesión y deberás configurar MFA de nuevo en tu próximo inicio de sesión.",
+        code: "Código de autenticación actual",
+        resetConfirm: "Restablecer",
+        disableConfirm: "Desactivar",
+      },
     },
     eventDetails: {
       allEvents: "Todos los eventos",
@@ -133,6 +149,30 @@ export const es = {
       password: "Contraseña",
       signingIn: "Iniciando sesión…",
       signIn: "Iniciar sesión",
+      mfaTitle: "Autenticación de dos factores",
+      mfaDescription:
+        "Ingresa el código de 6 dígitos de tu app de autenticación para terminar de iniciar sesión.",
+      mfaCode: "Código de autenticación",
+      mfaVerify: "Verificar",
+      mfaVerifying: "Verificando…",
+      mfaBack: "Usar otra cuenta",
+    },
+    mfaSetup: {
+      title: "Configura la autenticación de dos factores",
+      description:
+        "Escanea el código QR con una app de autenticación y luego ingresa el código de 6 dígitos que muestra para terminar de iniciar sesión.",
+      scan: "Escanea este código QR",
+      manualKey: "O ingresa esta clave manualmente",
+      copy: "Copiar clave",
+      copied: "Copiado al portapapeles.",
+      code: "Código de autenticación",
+      confirm: "Confirmar e iniciar sesión",
+      confirming: "Confirmando…",
+      loading: "Preparando tu configuración…",
+      missingTitle: "La sesión de configuración expiró",
+      missingDescription:
+        "Inicia sesión de nuevo para continuar configurando la autenticación de dos factores.",
+      backToLogin: "Volver a iniciar sesión",
     },
   },
   calendar: {
@@ -249,6 +289,8 @@ export const es = {
     suggestionApproved: "Sugerencia convertida en evento.",
     suggestionRejected: "Sugerencia rechazada.",
     eventUpdated: "Evento actualizado.",
+    mfaDisabled: "Autenticación de dos factores desactivada.",
+    mfaReset: "Autenticador restablecido. Configúralo de nuevo para continuar.",
   },
   legal: {
     updated: "Última actualización: {{date}}",

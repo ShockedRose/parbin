@@ -6,6 +6,7 @@ import {
 
 import { AppShell } from "@/main-page.tsx"
 import { AdminDashboardPage } from "@/pages/admin-dashboard-page"
+import { AdminMfaSetupPage } from "@/pages/admin-mfa-setup-page"
 import { AdminPage } from "@/pages/admin-page"
 import { EventDetailsPage } from "@/pages/event-details-page"
 import { EventsPage } from "@/pages/events-page"
@@ -48,6 +49,12 @@ const adminDashboardRoute = createRoute({
   component: AdminDashboardPage,
 })
 
+const adminMfaSetupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "admin/mfa-setup",
+  component: AdminMfaSetupPage,
+})
+
 const pastEventsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "past-events",
@@ -72,6 +79,7 @@ const routeTree = rootRoute.addChildren([
   suggestRoute,
   adminRoute,
   adminDashboardRoute,
+  adminMfaSetupRoute,
   pastEventsRoute,
   privacyRoute,
   termsRoute,

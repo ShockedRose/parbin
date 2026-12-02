@@ -125,15 +125,42 @@ Extends event-like fields with:
 
 ## Auth (admin)
 
+Admins must use an authenticator app (TOTP, 6 digits, 30-second period). The
+password step never issues a session by itself. It returns a short-lived
+`mfaToken` (5 minutes by default) that must be exchanged either for an MFA
+verification or, when the admin has no authenticator yet, for a setup flow.
+
 | Method | Path | Auth | Description |
 | ------ | ---- | ---- | ----------- |
-| POST | `/api/auth/login` | No | Body: `{ "email": "...", "password": "..." }`. Sets session cookie. **200** `{ "admin": { "id", "email", "createdAt" } }` |
+| POST | `/api/auth/login` | No | Body: `{ "email": "...", "password": "..." }`. **200** `{ "mfaToken", "mfaSetupRequired", "expiresAt" }`. Does not set a cookie. |
+| POST | `/api/auth/mfa/setup` | No* | Body: `{ "mfaToken" }` from a login where `mfaSetupRequired` is `true`. Generates a secret and returns **200** `{ "secret", "otpauthUrl" }`. |
+| POST | `/api/auth/mfa/setup/confirm` | No* | Body: `{ "mfaToken", "code" }`. Enables MFA, sets the session cookie, returns **200** `{ "admin": { ... } }`. |
+| POST | `/api/auth/mfa/verify` | No* | Body: `{ "mfaToken", "code" }`. Sets the session cookie, returns **200** `{ "admin": { ... } }`. |
+| POST | `/api/auth/mfa/disable` | Admin | Body: `{ "code" }` from the current authenticator. Clears MFA, invalidates all sessions, clears the cookie. **204** |
+| POST | `/api/auth/mfa/reset` | Admin | Body: `{ "code" }`. Clears MFA, invalidates all sessions, clears the cookie, and returns a fresh setup challenge: **200** `{ "mfaToken", "mfaSetupRequired": true, "expiresAt" }`. |
 | POST | `/api/auth/logout` | No* | Invalidates session; clears cookie. **204** empty body |
 | GET | `/api/auth/me` | Admin | **200** `{ "admin": { ... } }` |
 
-\*Logout uses the session cookie if present.
+\*The MFA endpoints use the challenge token instead of a session cookie. Logout
+uses the session cookie if present.
 
-`createdAt` on admin is RFC3339.
+Admin JSON: `{ "id", "email", "mfaEnabled", "createdAt" }`. `createdAt` is
+RFC3339. `otpauthUrl` can be rendered as a QR code; `secret` is the base32 key
+for manual entry.
+
+To reset an admin manually (for example when the authenticator device is lost):
+
+```sql
+UPDATE admins
+SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_enrolled_at = NULL
+WHERE email = 'admin@parbin.local';
+
+DELETE FROM sessions WHERE admin_id = (
+  SELECT id FROM admins WHERE email = 'admin@parbin.local'
+);
+```
+
+The next login is forced through the setup flow again.
 
 ## Error responses
 
@@ -148,9 +175,10 @@ Common status codes:
 | Status | Meaning |
 | ------ | ------- |
 | 400 | Validation / bad body (`ErrValidation`) |
-| 401 | Missing or invalid session, or bad login credentials |
+| 401 | Missing or invalid session, bad login credentials, invalid MFA code or expired challenge |
 | 404 | Event or suggestion not found |
 | 409 | Conflict (e.g. suggestion already processed) |
+| 429 | Too many MFA attempts (reserved; no limit is enforced yet) |
 | 500 | Server error |
 
 ## CORS

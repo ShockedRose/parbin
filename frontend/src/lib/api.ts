@@ -5,6 +5,8 @@ import type {
   EventPayload,
   EventSuggestion,
   MeetupEvent,
+  MfaChallenge,
+  MfaSetup,
 } from "@/types/event"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080"
@@ -111,15 +113,86 @@ export async function createSuggestion(
   return response.suggestion
 }
 
+interface MfaChallengeResponse {
+  mfaToken: string
+  mfaSetupRequired: boolean
+  expiresAt: string
+}
+
+function toMfaChallenge(response: MfaChallengeResponse): MfaChallenge {
+  return {
+    token: response.mfaToken,
+    setupRequired: response.mfaSetupRequired,
+    expiresAt: response.expiresAt,
+  }
+}
+
 export async function login(
   email: string,
   password: string
-): Promise<AdminSession> {
-  const response = await request<{ admin: AdminSession }>("/api/auth/login", {
+): Promise<AdminSession | MfaChallenge> {
+  const response = await request<
+    { admin: AdminSession } | MfaChallengeResponse
+  >("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   })
+
+  if ("mfaToken" in response) {
+    return toMfaChallenge(response)
+  }
+
   return response.admin
+}
+
+export async function beginMfaSetup(mfaToken: string): Promise<MfaSetup> {
+  return request<MfaSetup>("/api/auth/mfa/setup", {
+    method: "POST",
+    body: JSON.stringify({ mfaToken }),
+  })
+}
+
+export async function confirmMfaSetup(
+  mfaToken: string,
+  code: string
+): Promise<AdminSession> {
+  const response = await request<{ admin: AdminSession }>(
+    "/api/auth/mfa/setup/confirm",
+    {
+      method: "POST",
+      body: JSON.stringify({ mfaToken, code }),
+    }
+  )
+  return response.admin
+}
+
+export async function verifyMfa(
+  mfaToken: string,
+  code: string
+): Promise<AdminSession> {
+  const response = await request<{ admin: AdminSession }>(
+    "/api/auth/mfa/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({ mfaToken, code }),
+    }
+  )
+  return response.admin
+}
+
+export async function disableMfa(code: string): Promise<void> {
+  await request<void>("/api/auth/mfa/disable", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  })
+}
+
+export async function resetMfa(code: string): Promise<MfaChallenge> {
+  const response = await request<MfaChallengeResponse>("/api/auth/mfa/reset", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  })
+  return toMfaChallenge(response)
 }
 
 export async function logout(): Promise<void> {

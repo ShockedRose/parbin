@@ -11,8 +11,11 @@ import { useTranslation } from "react-i18next"
 
 import {
   approveSuggestion as approveSuggestionRequest,
+  beginMfaSetup as beginMfaSetupRequest,
+  confirmMfaSetup as confirmMfaSetupRequest,
   createEvent as createEventRequest,
   createSuggestion as createSuggestionRequest,
+  disableMfa as disableMfaRequest,
   updateEvent as updateEventRequest,
   getCurrentAdmin,
   isApiError,
@@ -21,6 +24,8 @@ import {
   login as loginRequest,
   logout as logoutRequest,
   rejectSuggestion as rejectSuggestionRequest,
+  resetMfa as resetMfaRequest,
+  verifyMfa as verifyMfaRequest,
 } from "@/lib/api"
 import {
   AnalyticsEvent,
@@ -35,6 +40,8 @@ import type {
   EventPayload,
   EventSuggestion,
   MeetupEvent,
+  MfaChallenge,
+  MfaSetup,
 } from "@/types/event"
 
 interface LoginFormState {
@@ -101,6 +108,9 @@ export function useEventManager() {
   const [suggestionForm, setSuggestionForm] =
     useState<EventFormFields>(emptyEventForm)
   const [loginForm, setLoginForm] = useState<LoginFormState>(emptyLoginForm)
+  const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null)
+  const [mfaSetup, setMfaSetup] = useState<MfaSetup | null>(null)
+  const [mfaCode, setMfaCode] = useState("")
   const [noticeKey, setNoticeKey] = useState<string | null>(null)
   const notice = useMemo(
     () => (noticeKey ? t(noticeKey) : null),
@@ -168,16 +178,91 @@ export function useEventManager() {
     },
   })
 
+  const completeLogin = (nextAdmin: AdminSession) => {
+    setMfaChallenge(null)
+    setMfaSetup(null)
+    setMfaCode("")
+    setLoginForm(emptyLoginForm)
+    setNoticeKey("notices.signedIn")
+    identifyAdmin(nextAdmin)
+    trackEvent(AnalyticsEvent.AdminLoggedIn, { admin_id: nextAdmin.id })
+    queryClient.setQueryData(queryKeys.session, nextAdmin)
+    void queryClient.invalidateQueries({ queryKey: queryKeys.suggestions })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
+  }
+
   const loginMutation = useMutation({
     mutationFn: () => loginRequest(loginForm.email, loginForm.password),
-    onSuccess: (nextAdmin) => {
-      setLoginForm(emptyLoginForm)
-      setNoticeKey("notices.signedIn")
-      identifyAdmin(nextAdmin)
-      trackEvent(AnalyticsEvent.AdminLoggedIn, { admin_id: nextAdmin.id })
-      queryClient.setQueryData(queryKeys.session, nextAdmin)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.suggestions })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
+    onSuccess: (result) => {
+      if ("token" in result) {
+        setMfaChallenge(result)
+        setMfaSetup(null)
+        setMfaCode("")
+        return
+      }
+
+      completeLogin(result)
+    },
+  })
+
+  const verifyMfaMutation = useMutation({
+    mutationFn: () => {
+      if (!mfaChallenge) {
+        throw new Error("MFA challenge is missing.")
+      }
+      return verifyMfaRequest(mfaChallenge.token, mfaCode)
+    },
+    onSuccess: completeLogin,
+  })
+
+  const beginMfaSetupMutation = useMutation({
+    mutationFn: () => {
+      if (!mfaChallenge) {
+        throw new Error("MFA challenge is missing.")
+      }
+      return beginMfaSetupRequest(mfaChallenge.token)
+    },
+    onSuccess: (setup) => {
+      setMfaSetup(setup)
+      setMfaCode("")
+    },
+  })
+
+  const confirmMfaSetupMutation = useMutation({
+    mutationFn: () => {
+      if (!mfaChallenge) {
+        throw new Error("MFA challenge is missing.")
+      }
+      return confirmMfaSetupRequest(mfaChallenge.token, mfaCode)
+    },
+    onSuccess: completeLogin,
+  })
+
+  const disableMfaMutation = useMutation({
+    mutationFn: (code: string) => disableMfaRequest(code),
+    onSuccess: () => {
+      setMfaChallenge(null)
+      setMfaSetup(null)
+      setMfaCode("")
+      setNoticeKey("notices.mfaDisabled")
+      resetAnalytics()
+      queryClient.setQueryData(queryKeys.session, null)
+      queryClient.removeQueries({ queryKey: queryKeys.suggestions })
+      queryClient.removeQueries({ queryKey: queryKeys.dashboard })
+    },
+  })
+
+  const resetMfaMutation = useMutation({
+    mutationFn: (code: string) => resetMfaRequest(code),
+    onSuccess: (challenge) => {
+      setMfaChallenge(challenge)
+      setMfaSetup(null)
+      setMfaCode("")
+      setNoticeKey("notices.mfaReset")
+      resetAnalytics()
+      queryClient.setQueryData(queryKeys.session, null)
+      queryClient.removeQueries({ queryKey: queryKeys.suggestions })
+      queryClient.removeQueries({ queryKey: queryKeys.dashboard })
     },
   })
 
@@ -262,6 +347,11 @@ export function useEventManager() {
       createEventMutation,
       createSuggestionMutation,
       loginMutation,
+      verifyMfaMutation,
+      beginMfaSetupMutation,
+      confirmMfaSetupMutation,
+      disableMfaMutation,
+      resetMfaMutation,
       logoutMutation,
       approveSuggestionMutation,
       rejectSuggestionMutation,
@@ -276,6 +366,11 @@ export function useEventManager() {
     createEventMutation,
     createSuggestionMutation,
     loginMutation,
+    verifyMfaMutation,
+    beginMfaSetupMutation,
+    confirmMfaSetupMutation,
+    disableMfaMutation,
+    resetMfaMutation,
     logoutMutation,
     approveSuggestionMutation,
     rejectSuggestionMutation,
@@ -289,6 +384,11 @@ export function useEventManager() {
     createEventMutation.reset()
     createSuggestionMutation.reset()
     loginMutation.reset()
+    verifyMfaMutation.reset()
+    beginMfaSetupMutation.reset()
+    confirmMfaSetupMutation.reset()
+    disableMfaMutation.reset()
+    resetMfaMutation.reset()
     logoutMutation.reset()
     approveSuggestionMutation.reset()
     rejectSuggestionMutation.reset()
@@ -297,6 +397,11 @@ export function useEventManager() {
     createEventMutation,
     createSuggestionMutation,
     loginMutation,
+    verifyMfaMutation,
+    beginMfaSetupMutation,
+    confirmMfaSetupMutation,
+    disableMfaMutation,
+    resetMfaMutation,
     logoutMutation,
     approveSuggestionMutation,
     rejectSuggestionMutation,
@@ -322,7 +427,14 @@ export function useEventManager() {
     createSuggestionMutation.isPending ||
     updateEventMutation.isPending
 
-  const isAuthenticating = loginMutation.isPending || logoutMutation.isPending
+  const isAuthenticating =
+    loginMutation.isPending ||
+    verifyMfaMutation.isPending ||
+    beginMfaSetupMutation.isPending ||
+    confirmMfaSetupMutation.isPending ||
+    disableMfaMutation.isPending ||
+    resetMfaMutation.isPending ||
+    logoutMutation.isPending
 
   const activeSuggestionId =
     approveSuggestionMutation.isPending &&
@@ -351,6 +463,10 @@ export function useEventManager() {
     setLoginForm((prev) => ({ ...prev, [field]: value }))
   }
 
+  const updateMfaCode = (value: string) => {
+    setMfaCode(value.replace(/\D/g, "").slice(0, 6))
+  }
+
   const addEvent = async () => {
     try {
       await createEventMutation.mutateAsync()
@@ -375,6 +491,57 @@ export function useEventManager() {
     } catch {
       /* surfaced via mutation error */
     }
+  }
+
+  const verifyMfa = async () => {
+    try {
+      await verifyMfaMutation.mutateAsync()
+    } catch {
+      /* surfaced via mutation error */
+    }
+  }
+
+  const beginMfaSetup = async () => {
+    try {
+      await beginMfaSetupMutation.mutateAsync()
+    } catch {
+      /* surfaced via mutation error */
+    }
+  }
+
+  const confirmMfaSetup = async () => {
+    try {
+      await confirmMfaSetupMutation.mutateAsync()
+    } catch {
+      /* surfaced via mutation error */
+    }
+  }
+
+  const disableMfa = async (code: string) => {
+    try {
+      await disableMfaMutation.mutateAsync(code)
+      return true
+    } catch {
+      /* surfaced via mutation error */
+      return false
+    }
+  }
+
+  const resetMfa = async (code: string) => {
+    try {
+      await resetMfaMutation.mutateAsync(code)
+      return true
+    } catch {
+      /* surfaced via mutation error */
+      return false
+    }
+  }
+
+  const resetMfaFlow = () => {
+    setMfaChallenge(null)
+    setMfaSetup(null)
+    setMfaCode("")
+    resetMutationErrors()
   }
 
   const logout = async () => {
@@ -425,6 +592,9 @@ export function useEventManager() {
     eventForm,
     suggestionForm,
     loginForm,
+    mfaChallenge,
+    mfaSetup,
+    mfaCode,
     eventImagePreview,
     suggestionImagePreview,
     error,
@@ -442,10 +612,17 @@ export function useEventManager() {
     updateEventField,
     updateSuggestionField,
     updateLoginField,
+    updateMfaCode,
     addEvent,
     editEvent,
     submitSuggestion,
     login,
+    verifyMfa,
+    beginMfaSetup,
+    confirmMfaSetup,
+    disableMfa,
+    resetMfa,
+    resetMfaFlow,
     logout,
     approveSuggestion,
     rejectSuggestion,

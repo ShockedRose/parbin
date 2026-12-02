@@ -1,4 +1,5 @@
-import { Outlet } from "@tanstack/react-router"
+import { Outlet, useNavigate } from "@tanstack/react-router"
+import { useEffect } from "react"
 
 import { AppFooter } from "@/components/app-footer"
 import { AppHeader } from "@/components/app-header"
@@ -9,6 +10,13 @@ import { useEventManager } from "@/hooks/use-event-manager"
 
 export function AppShell() {
   const mgr = useEventManager()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (mgr.mfaChallenge?.setupRequired) {
+      void navigate({ to: "/admin/mfa-setup" })
+    }
+  }, [mgr.mfaChallenge, navigate])
 
   return (
     <EventManagerContext.Provider value={mgr}>

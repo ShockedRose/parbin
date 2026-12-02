@@ -94,6 +94,22 @@ export const en = {
       previewHint:
         "This is how the suggestion will appear on the public event page. Approve to publish it or reject to discard it.",
       previewClose: "Close preview",
+      security: {
+        title: "Two-factor authentication",
+        description:
+          "Manage the authenticator app used to sign in to this account.",
+        reset: "Reset authenticator",
+        disable: "Disable MFA",
+        resetTitle: "Reset authenticator app",
+        resetDescription:
+          "Enter your current code. You will set up a new authenticator before signing in again.",
+        disableTitle: "Disable two-factor authentication",
+        disableDescription:
+          "Enter your current code. You will be signed out and must set up MFA again on your next sign-in.",
+        code: "Current authentication code",
+        resetConfirm: "Reset",
+        disableConfirm: "Disable",
+      },
     },
     eventDetails: {
       allEvents: "All events",
@@ -132,6 +148,30 @@ export const en = {
       password: "Password",
       signingIn: "Signing in…",
       signIn: "Sign in",
+      mfaTitle: "Two-factor authentication",
+      mfaDescription:
+        "Enter the 6-digit code from your authenticator app to finish signing in.",
+      mfaCode: "Authentication code",
+      mfaVerify: "Verify",
+      mfaVerifying: "Verifying…",
+      mfaBack: "Use a different account",
+    },
+    mfaSetup: {
+      title: "Set up two-factor authentication",
+      description:
+        "Scan the QR code with an authenticator app, then enter the 6-digit code it shows to finish signing in.",
+      scan: "Scan this QR code",
+      manualKey: "Or enter this key manually",
+      copy: "Copy key",
+      copied: "Copied to clipboard.",
+      code: "Authentication code",
+      confirm: "Confirm and sign in",
+      confirming: "Confirming…",
+      loading: "Preparing your setup…",
+      missingTitle: "Setup session expired",
+      missingDescription:
+        "Sign in again to continue setting up two-factor authentication.",
+      backToLogin: "Back to sign in",
     },
   },
   calendar: {
@@ -248,6 +288,8 @@ export const en = {
     suggestionApproved: "Suggestion converted into an event.",
     suggestionRejected: "Suggestion rejected.",
     eventUpdated: "Event updated.",
+    mfaDisabled: "Two-factor authentication disabled.",
+    mfaReset: "Authenticator reset. Set it up again to continue.",
   },
   legal: {
     updated: "Last updated: {{date}}",
