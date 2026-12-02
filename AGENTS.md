@@ -2,6 +2,11 @@
 
 - Whenever a change in the API, environment, startup behavior or if new services to the repository are added, update the README
 
+## Pull requests
+
+- When a change can be seen in action, publish the PR with a short video of the interaction so reviewers can verify it without running the app.
+- Never commit verification videos to the git history. Upload them to the PR (or a PR comment) and keep them outside the repository. For Playwright recordings, `E2E_VIDEO=true` writes videos to `test-results/`, which is already ignored by git.
+
 ## Plans
 
 - Make the plan extremely concise. Sacrifice grammar for the sake of concision.
