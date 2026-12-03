@@ -304,6 +304,7 @@ export function EventDetailsPage() {
       ) : (
         <EventDetailsView
           event={event}
+          framed={false}
           actions={
             isAdmin ? (
               <Button

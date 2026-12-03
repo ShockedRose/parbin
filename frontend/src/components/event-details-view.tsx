@@ -20,28 +20,43 @@ import { getEventImageTransitionName } from "@/lib/view-transitions"
 import type { MeetupEvent } from "@/types/event"
 
 /**
- * Read-only rendering of an event, shared by the public event page and the
- * admin suggestion preview dialog so both stay visually identical.
+ * Read-only rendering of an event, shared by the public event page (unframed,
+ * full-bleed hero on mobile) and the admin suggestion preview dialog (framed
+ * card to match the surrounding dialog).
  */
 export function EventDetailsView({
   event,
   actions,
   className,
+  framed = true,
 }: {
   event: MeetupEvent
   actions?: ReactNode
   className?: string
+  /**
+   * When false, the event is rendered directly on the page background: no
+   * card, no rounded corners, and the image bleeds past the page gutters on
+   * small screens.
+   */
+  framed?: boolean
 }) {
   const { t } = useTranslation()
 
   return (
     <article
       className={cn(
-        "overflow-hidden rounded-2xl border border-border bg-card",
+        framed
+          ? "overflow-hidden rounded-2xl border border-border bg-card"
+          : "max-sm:-mx-6",
         className
       )}
     >
-      <div className="h-64 overflow-hidden bg-muted sm:h-96">
+      <div
+        className={cn(
+          "relative overflow-hidden bg-muted",
+          framed ? "h-64 sm:h-96" : "h-72 sm:h-96"
+        )}
+      >
         <img
           src={event.image}
           alt={event.title}
@@ -51,9 +66,20 @@ export function EventDetailsView({
             viewTransitionName: getEventImageTransitionName(event.id),
           }}
         />
+        {framed ? null : (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background to-transparent"
+          />
+        )}
       </div>
 
-      <div className="min-w-0 space-y-6 p-6 sm:p-8">
+      <div
+        className={cn(
+          "min-w-0 space-y-6",
+          framed ? "p-6 sm:p-8" : "px-6 pt-6 pb-2 sm:px-0 sm:pt-8"
+        )}
+      >
         <header className="space-y-3">
           {event.tags.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
