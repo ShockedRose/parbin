@@ -15,6 +15,7 @@ import { useEventManagerContext } from "@/event-manager-context"
 import { getEvent } from "@/lib/api"
 import { queryKeys } from "@/lib/query-keys"
 import { AnalyticsEvent, trackEvent } from "@/lib/analytics"
+import { scrollWindowToTop } from "@/lib/scroll"
 import { getEventImageTransitionName } from "@/lib/view-transitions"
 import type { EventFormFields, MeetupEvent } from "@/types/event"
 import { ArrowLeft, Pencil, Save, X } from "lucide-react"
@@ -88,6 +89,11 @@ export function EventDetailsPage() {
       title: viewedEventTitle,
     })
   }, [viewedEventId, viewedEventTitle])
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(scrollWindowToTop)
+    return () => cancelAnimationFrame(frame)
+  }, [eventId])
 
   const isAdmin = !!mgr.admin
 
