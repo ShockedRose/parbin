@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { BrandMark } from "@/components/brand-mark"
@@ -82,10 +82,34 @@ export function AppHeader({ adminEmail }: { adminEmail?: string | null }) {
   const isAdmin = Boolean(adminEmail)
   const navItems = navigationItems.filter((item) => !item.adminOnly || isAdmin)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
+  const [isMenuDetached, setIsMenuDetached] = useState(false)
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 767px)")
+
+    const updateDetachedState = () => {
+      const header = headerRef.current
+      if (!header) return
+      setIsMenuDetached(
+        mobileQuery.matches && window.scrollY > header.offsetHeight
+      )
+    }
+
+    updateDetachedState()
+    window.addEventListener("scroll", updateDetachedState, { passive: true })
+    window.addEventListener("resize", updateDetachedState)
+    mobileQuery.addEventListener("change", updateDetachedState)
+    return () => {
+      window.removeEventListener("scroll", updateDetachedState)
+      window.removeEventListener("resize", updateDetachedState)
+      mobileQuery.removeEventListener("change", updateDetachedState)
+    }
+  }, [])
 
   return (
     <>
-      <header className="relative border-b border-border/70">
+      <header ref={headerRef} className="relative border-b border-border/70">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-4">
           <Logo />
 
@@ -137,15 +161,27 @@ export function AppHeader({ adminEmail }: { adminEmail?: string | null }) {
 
           <div className="flex items-center gap-2 md:hidden">
             <LanguageSwitcher />
-            <Button
-              variant="outline"
-              size="lg"
-              className="rounded-xl px-3"
-              onClick={() => setIsMobileMenuOpen(true)}
+            <div
+              className={cn(
+                "flex items-center transition-all duration-200",
+                isMenuDetached &&
+                  "fixed top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-40 animate-in rounded-full border border-border/70 bg-background/80 p-1 shadow-lg shadow-black/25 backdrop-blur-md fade-in slide-in-from-top-2"
+              )}
             >
-              <Menu />
-              {t("common.menu")}
-            </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                className={cn(
+                  "rounded-xl px-3 transition-all",
+                  isMenuDetached && "size-9 rounded-full px-0"
+                )}
+                aria-label={isMenuDetached ? t("common.menu") : undefined}
+                onClick={() => setIsMobileMenuOpen(true)}
+              >
+                <Menu />
+                {isMenuDetached ? null : t("common.menu")}
+              </Button>
+            </div>
           </div>
         </div>
       </header>
