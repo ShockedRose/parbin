@@ -189,4 +189,5 @@ Set `E2E_BASE_URL` to point the suite at an already-running app instead of the a
 - Admin sign-in uses an authenticator app (TOTP). The first login of an admin without MFA is redirected to a setup screen and no session is issued until enrollment is confirmed. Migration `004_admin_mfa.sql` clears existing sessions once.
 - `pnpm dev:all` runs `pnpm db:seed` before the dev servers. That script ensures the seed admin, 20 tags, and 20 events (5 past, 14 on later days, and 1 that starts today in `APP_TIMEZONE`).
 - Event timestamps and the upcoming/past day boundary use the backend `APP_TIMEZONE` setting, which defaults to `America/Panama`.
+- Event reads are cached in-process with a cache-aside strategy. The cache lives behind `internal/cache.Cache` so the in-memory provider can be replaced by Redis later. Creating, updating, or approving an event clears cached event reads immediately; list entries also expire at the next local midnight.
 - Helpful local command: `pnpm db:down`

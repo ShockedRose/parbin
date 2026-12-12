@@ -63,6 +63,7 @@ parbin/
     ├── docker-compose.yml # Local Postgres
     └── internal/
         ├── auth/         # Password hashing, session token helpers
+        ├── cache/        # Cache contract + in-memory provider (swappable for Redis)
         ├── config/       # Env → Config
         ├── database/     # Migrations runner + SQL files
         ├── httpapi/      # Gin router, handlers, DTOs
@@ -79,6 +80,7 @@ parbin/
 | `cmd/seed` | Development entrypoint invoked by `pnpm db:seed` and `pnpm dev:all`. Loads the same env and migrations, then writes the sample admin, tags, and events. |
 | `internal/seed` | Builds that sample from the system clock in `APP_TIMEZONE` and upserts it. |
 | `internal/config` | Required: `DATABASE_URL`, `SESSION_SECRET`. Optional: `PORT`, `APP_TIMEZONE`, `FRONTEND_ORIGIN`, `CORS_ALLOW_BROWSER_EXTENSIONS`, session and seed admin settings. |
+| `internal/cache` | Provider-agnostic `Cache` interface plus the process-local `Memory` implementation used by `cmd/api`. Event reads use it cache-aside; mutations clear the `events:` prefix. |
 | `internal/database` | Applies SQL migrations from `internal/database/migrations/` on startup. |
 | `internal/httpapi` | Defines routes under `/api`, CORS for `FRONTEND_ORIGIN` (plus extension origins on public suggestion routes), JSON request/response types, maps service errors to HTTP status. |
 | `internal/service` | Business logic: login/logout, event CRUD, suggestion workflow, timezone-aware “today” for feeds. |
@@ -127,7 +129,9 @@ Defined in `backend/internal/database/migrations/` (`001_init.sql` plus later fi
 ## Request path (example)
 
 1. Browser calls `GET /api/events` (no auth).
-2. `httpapi` → `EventService.ListEvents` → `EventStore` SQL.
+2. `httpapi` → `EventService.ListEvents` checks the in-process event cache; a miss falls through to `EventStore` SQL and populates the cache.
 3. Rows mapped to JSON `event` objects with local datetime strings.
+
+Creating, updating, or approving an event clears every `events:` cache entry, so the next read reloads from Postgres. Cached lists also expire at the next `APP_TIMEZONE` midnight.
 
 For endpoint details, see [API](./api.md).
