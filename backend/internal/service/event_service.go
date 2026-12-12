@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"parbin/backend/internal/cache"
 	"parbin/backend/internal/store"
 )
 
@@ -21,20 +22,38 @@ type EventPayload struct {
 	SourceEventPage string
 }
 
+type eventRepository interface {
+	ListUpcoming(ctx context.Context, from time.Time) ([]store.Event, error)
+	ListPastRecent(ctx context.Context, before time.Time, limit int) ([]store.Event, error)
+	Get(ctx context.Context, id string) (store.Event, error)
+	Create(ctx context.Context, input store.EventInput) (store.Event, error)
+	Update(ctx context.Context, id string, input store.EventInput) (store.Event, error)
+}
+
+type suggestionRepository interface {
+	Create(ctx context.Context, input store.EventInput) (store.EventSuggestion, error)
+	ListDistinctSourceEventPages(ctx context.Context) ([]string, error)
+	List(ctx context.Context) ([]store.EventSuggestion, error)
+	Approve(ctx context.Context, suggestionID, adminID string) (store.EventSuggestion, store.Event, error)
+	Reject(ctx context.Context, suggestionID, adminID string) (store.EventSuggestion, error)
+}
+
 type EventService struct {
-	events      *store.EventStore
-	suggestions *store.EventSuggestionStore
+	events      eventRepository
+	suggestions suggestionRepository
 	dashboard   *store.DashboardStore
 	tags        *store.TagStore
+	eventCache  eventCache
 	location    *time.Location
 	timezone    string
 }
 
 func NewEventService(
-	events *store.EventStore,
-	suggestions *store.EventSuggestionStore,
+	events eventRepository,
+	suggestions suggestionRepository,
 	dashboard *store.DashboardStore,
 	tags *store.TagStore,
+	eventCache cache.Cache,
 	location *time.Location,
 	timezone string,
 ) *EventService {
@@ -43,6 +62,7 @@ func NewEventService(
 		suggestions: suggestions,
 		dashboard:   dashboard,
 		tags:        tags,
+		eventCache:  newEventCache(eventCache),
 		location:    location,
 		timezone:    timezone,
 	}
@@ -53,18 +73,35 @@ func startOfTodayInAppTimezone(loc *time.Location) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 }
 
+// eventCacheTTL keeps cached lists valid for the rest of the current day.
+// Upcoming and past feeds move at local midnight, so the entries expire then.
+func (s *EventService) eventCacheTTL() time.Duration {
+	loc := s.location
+	now := time.Now().In(loc)
+	nextMidnight := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, loc)
+	ttl := nextMidnight.Sub(now)
+	if ttl <= 0 {
+		return time.Minute
+	}
+	return ttl
+}
+
 func (s *EventService) ListTags(ctx context.Context) ([]store.Tag, error) {
 	return s.tags.List(ctx)
 }
 
 func (s *EventService) ListEvents(ctx context.Context) ([]store.Event, error) {
 	from := startOfTodayInAppTimezone(s.location)
-	return s.events.ListUpcoming(ctx, from)
+	return s.eventCache.list(ctx, eventCacheUpcomingKey, s.eventCacheTTL(), func() ([]store.Event, error) {
+		return s.events.ListUpcoming(ctx, from)
+	})
 }
 
 func (s *EventService) ListPastEvents(ctx context.Context) ([]store.Event, error) {
 	before := startOfTodayInAppTimezone(s.location)
-	return s.events.ListPastRecent(ctx, before, 10)
+	return s.eventCache.list(ctx, eventCachePastKey, s.eventCacheTTL(), func() ([]store.Event, error) {
+		return s.events.ListPastRecent(ctx, before, 10)
+	})
 }
 
 func (s *EventService) GetEvent(ctx context.Context, id string) (store.Event, error) {
@@ -73,12 +110,9 @@ func (s *EventService) GetEvent(ctx context.Context, id string) (store.Event, er
 		return store.Event{}, fmt.Errorf("%w: event id is required", ErrValidation)
 	}
 
-	event, err := s.events.Get(ctx, id)
-	if err != nil {
-		return store.Event{}, err
-	}
-
-	return event, nil
+	return s.eventCache.event(ctx, id, s.eventCacheTTL(), func() (store.Event, error) {
+		return s.events.Get(ctx, id)
+	})
 }
 
 func (s *EventService) UpdateEvent(ctx context.Context, id string, payload EventPayload) (store.Event, error) {
@@ -92,7 +126,13 @@ func (s *EventService) UpdateEvent(ctx context.Context, id string, payload Event
 		return store.Event{}, err
 	}
 
-	return s.events.Update(ctx, id, input)
+	event, err := s.events.Update(ctx, id, input)
+	if err != nil {
+		return store.Event{}, err
+	}
+
+	s.eventCache.invalidate(ctx)
+	return event, nil
 }
 
 func (s *EventService) CreateEvent(ctx context.Context, payload EventPayload) (store.Event, error) {
@@ -101,7 +141,13 @@ func (s *EventService) CreateEvent(ctx context.Context, payload EventPayload) (s
 		return store.Event{}, err
 	}
 
-	return s.events.Create(ctx, input)
+	event, err := s.events.Create(ctx, input)
+	if err != nil {
+		return store.Event{}, err
+	}
+
+	s.eventCache.invalidate(ctx)
+	return event, nil
 }
 
 func (s *EventService) CreateSuggestion(ctx context.Context, payload EventPayload) (store.EventSuggestion, error) {
@@ -138,6 +184,7 @@ func (s *EventService) ApproveSuggestion(ctx context.Context, suggestionID, admi
 		return store.EventSuggestion{}, store.Event{}, err
 	}
 
+	s.eventCache.invalidate(ctx)
 	return suggestion, event, nil
 }
 

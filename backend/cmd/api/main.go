@@ -11,6 +11,7 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"parbin/backend/internal/cache"
 	"parbin/backend/internal/config"
 	"parbin/backend/internal/database"
 	"parbin/backend/internal/httpapi"
@@ -47,6 +48,7 @@ func main() {
 	suggestionStore := store.NewEventSuggestionStore(pool)
 	dashboardStore := store.NewDashboardStore(pool)
 	tagStore := store.NewTagStore(pool)
+	eventCache := cache.NewMemory()
 
 	authService := service.NewAuthService(
 		adminStore,
@@ -57,7 +59,7 @@ func main() {
 		cfg.MFAChallengeTTL,
 		service.NewNoopMFAGuard(),
 	)
-	eventService := service.NewEventService(eventStore, suggestionStore, dashboardStore, tagStore, cfg.Location, cfg.AppTimezone)
+	eventService := service.NewEventService(eventStore, suggestionStore, dashboardStore, tagStore, eventCache, cfg.Location, cfg.AppTimezone)
 
 	if err := authService.CleanupExpiredSessions(ctx); err != nil {
 		log.Printf("cleanup sessions: %v", err)
