@@ -62,6 +62,7 @@ export const es = {
       loading: "Cargando eventos pasados…",
       error: "No se pudieron cargar los eventos pasados.",
       empty: "Aún no hay eventos pasados.",
+      emptyForTag: "No hay eventos pasados con la etiqueta «{{tag}}».",
     },
     suggest: {
       title: "Sugerir un evento",
