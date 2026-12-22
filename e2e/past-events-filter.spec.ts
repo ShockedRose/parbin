@@ -64,14 +64,30 @@ async function mockApi(page: Page) {
         body: JSON.stringify({ error: "unauthenticated" }),
       })
     }
+    if (url.pathname === "/api/events") return json({ events: [] })
     if (url.pathname === "/api/events/past") return json({ events: pastEvents })
     if (url.pathname === "/api/tags") return json({ tags: [] })
 
-    return json({ error: `Unhandled ${url.pathname}` })
+    return route.fulfill({
+      status: 404,
+      headers: { ...cors, "content-type": "application/json" },
+      body: JSON.stringify({ error: `Unhandled ${url.pathname}` }),
+    })
   })
 }
 
 test.describe("Past events tag filter", () => {
+  // Warm Vite's dependency optimizer before the recorded test page is created,
+  // otherwise recordings open on several seconds of blank white frames.
+  test.beforeAll(async ({ browser }) => {
+    const baseURL = test.info().project.use.baseURL
+    const context = await browser.newContext({ baseURL })
+    const page = await context.newPage()
+    await page.goto("/", { waitUntil: "domcontentloaded" })
+    await page.getByRole("heading", { name: "Próximos eventos" }).waitFor()
+    await context.close()
+  })
+
   test("filters past events by the selected tag", async ({ page }) => {
     await mockApi(page)
     await page.goto("/past-events", { waitUntil: "domcontentloaded" })
@@ -79,6 +95,7 @@ test.describe("Past events tag filter", () => {
     for (const event of pastEvents) {
       await expect(page.getByText(event.title)).toBeVisible()
     }
+    await expect(page.getByRole("status")).toHaveCount(0)
 
     await page
       .getByRole("combobox", { name: "Filtrar eventos pasados por etiqueta" })
