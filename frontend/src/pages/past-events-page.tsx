@@ -17,7 +17,10 @@ import {
 import { listPastEvents } from "@/lib/api"
 import { getIntlLocale } from "@/lib/i18n-date"
 import { queryKeys } from "@/lib/query-keys"
+import { tagKey } from "@/lib/tags"
 import type { MeetupEvent } from "@/types/event"
+
+const ALL_TAGS = "all"
 
 const MAX_VISIBLE_TAGS = 3
 
@@ -81,12 +84,22 @@ export function PastEventsPage() {
     queryFn: listPastEvents,
   })
 
-  const [selectedTag, setSelectedTag] = useState("all")
+  const [selectedTag, setSelectedTag] = useState(ALL_TAGS)
 
   const tagOptions = useMemo(
     () => [...new Set(events.flatMap((event) => event.tags))].sort(),
     [events]
   )
+
+  const filteredEvents = useMemo(() => {
+    if (selectedTag === ALL_TAGS) {
+      return events
+    }
+    const key = tagKey(selectedTag)
+    return events.filter((event) =>
+      event.tags.some((tag) => tagKey(tag) === key)
+    )
+  }, [events, selectedTag])
 
   return (
     <div>
@@ -101,7 +114,7 @@ export function PastEventsPage() {
                 <SelectValue placeholder={t("pages.pastEvents.allTags")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">
+                <SelectItem value={ALL_TAGS}>
                   {t("pages.pastEvents.allTags")}
                 </SelectItem>
                 {tagOptions.map((tag) => (
@@ -121,9 +134,13 @@ export function PastEventsPage() {
         <StatePanel tone="error">{t("pages.pastEvents.error")}</StatePanel>
       ) : events.length === 0 ? (
         <StatePanel>{t("pages.pastEvents.empty")}</StatePanel>
+      ) : filteredEvents.length === 0 ? (
+        <StatePanel>
+          {t("pages.pastEvents.emptyForTag", { tag: selectedTag })}
+        </StatePanel>
       ) : (
         <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-card">
-          {events.map((event) => (
+          {filteredEvents.map((event) => (
             <PastEventRow key={event.id} event={event} />
           ))}
         </div>

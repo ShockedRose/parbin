@@ -62,6 +62,7 @@ export const en = {
       loading: "Loading past events…",
       error: "Failed to load past events.",
       empty: "No past events yet.",
+      emptyForTag: "No past events tagged “{{tag}}”.",
     },
     suggest: {
       title: "Suggest an event",
