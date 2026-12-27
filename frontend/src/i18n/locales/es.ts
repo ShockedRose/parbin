@@ -282,17 +282,6 @@ export const es = {
     eventsByTagAria: "Eventos publicados por etiqueta",
     eventsByMonthAria: "Eventos publicados por mes de inicio",
   },
-  notices: {
-    eventPublished: "Evento publicado.",
-    suggestionSubmitted: "Sugerencia enviada para revisión.",
-    signedIn: "Sesión iniciada.",
-    signedOut: "Sesión cerrada.",
-    suggestionApproved: "Sugerencia convertida en evento.",
-    suggestionRejected: "Sugerencia rechazada.",
-    eventUpdated: "Evento actualizado.",
-    mfaDisabled: "Autenticación de dos factores desactivada.",
-    mfaReset: "Autenticador restablecido. Configúralo de nuevo para continuar.",
-  },
   legal: {
     updated: "Última actualización: {{date}}",
     backToEvents: "Volver a los eventos",
