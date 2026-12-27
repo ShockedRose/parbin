@@ -138,11 +138,6 @@ export function useEventManager() {
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null)
   const [mfaSetup, setMfaSetup] = useState<MfaSetup | null>(null)
   const [mfaCode, setMfaCode] = useState("")
-  const [noticeKey, setNoticeKey] = useState<string | null>(null)
-  const notice = useMemo(
-    () => (noticeKey ? t(noticeKey) : null),
-    [noticeKey, t]
-  )
 
   const eventsQuery = useQuery({
     queryKey: queryKeys.events,
@@ -180,7 +175,6 @@ export function useEventManager() {
     mutationFn: () => createEventRequest(toPayload(eventForm)),
     onSuccess: (created) => {
       setEventForm(createEmptyEventForm())
-      setNoticeKey("notices.eventPublished")
       trackEvent(AnalyticsEvent.EventCreated, {
         event_id: created.id,
         title: created.title,
@@ -196,7 +190,6 @@ export function useEventManager() {
     mutationFn: () => createSuggestionRequest(toPayload(suggestionForm)),
     onSuccess: (created) => {
       setSuggestionForm(createEmptyEventForm())
-      setNoticeKey("notices.suggestionSubmitted")
       trackEvent(AnalyticsEvent.SuggestionSubmitted, {
         suggestion_id: created.id,
         title: created.title,
@@ -210,7 +203,6 @@ export function useEventManager() {
     setMfaSetup(null)
     setMfaCode("")
     setLoginForm(emptyLoginForm)
-    setNoticeKey("notices.signedIn")
     identifyAdmin(nextAdmin)
     trackEvent(AnalyticsEvent.AdminLoggedIn, { admin_id: nextAdmin.id })
     queryClient.setQueryData(queryKeys.session, nextAdmin)
@@ -271,7 +263,6 @@ export function useEventManager() {
       setMfaChallenge(null)
       setMfaSetup(null)
       setMfaCode("")
-      setNoticeKey("notices.mfaDisabled")
       resetAnalytics()
       queryClient.setQueryData(queryKeys.session, null)
       queryClient.removeQueries({ queryKey: queryKeys.suggestions })
@@ -285,7 +276,6 @@ export function useEventManager() {
       setMfaChallenge(challenge)
       setMfaSetup(null)
       setMfaCode("")
-      setNoticeKey("notices.mfaReset")
       resetAnalytics()
       queryClient.setQueryData(queryKeys.session, null)
       queryClient.removeQueries({ queryKey: queryKeys.suggestions })
@@ -296,7 +286,6 @@ export function useEventManager() {
   const logoutMutation = useMutation({
     mutationFn: logoutRequest,
     onSuccess: () => {
-      setNoticeKey("notices.signedOut")
       trackEvent(AnalyticsEvent.AdminLoggedOut)
       resetAnalytics()
       queryClient.setQueryData(queryKeys.session, null)
@@ -308,7 +297,6 @@ export function useEventManager() {
   const approveSuggestionMutation = useMutation({
     mutationFn: approveSuggestionRequest,
     onSuccess: (updated) => {
-      setNoticeKey("notices.suggestionApproved")
       trackEvent(AnalyticsEvent.SuggestionApproved, {
         suggestion_id: updated.id,
         title: updated.title,
@@ -328,7 +316,6 @@ export function useEventManager() {
   const rejectSuggestionMutation = useMutation({
     mutationFn: rejectSuggestionRequest,
     onSuccess: (updated) => {
-      setNoticeKey("notices.suggestionRejected")
       trackEvent(AnalyticsEvent.SuggestionRejected, {
         suggestion_id: updated.id,
         title: updated.title,
@@ -348,7 +335,6 @@ export function useEventManager() {
     mutationFn: ({ id, payload }: { id: string; payload: EventPayload }) =>
       updateEventRequest(id, payload),
     onSuccess: (updated, { id }) => {
-      setNoticeKey("notices.eventUpdated")
       trackEvent(AnalyticsEvent.EventUpdated, {
         event_id: id,
         title: updated.title,
@@ -625,9 +611,7 @@ export function useEventManager() {
     eventImagePreview,
     suggestionImagePreview,
     error,
-    notice,
     setError,
-    setNotice: setNoticeKey,
     isBootstrapping,
     isEventsLoading: eventsQuery.isFetching && eventsQuery.data === undefined,
     isSuggestionsLoading: suggestionsQuery.isLoading,

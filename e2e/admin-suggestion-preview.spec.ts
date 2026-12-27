@@ -89,9 +89,6 @@ test.describe("Admin suggestion preview", () => {
     await dialog.getByRole("button", { name: "Aprobar" }).click()
 
     await expect(dialog).toBeHidden()
-    await expect(
-      page.getByText("Sugerencia convertida en evento.")
-    ).toBeVisible()
     await expect(page.getByText("Aprobado")).toBeVisible()
   })
 })

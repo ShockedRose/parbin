@@ -1,33 +1,12 @@
-import { AlertCircle, Info } from "lucide-react"
+import { AlertCircle } from "lucide-react"
 
-import { cn } from "@/lib/utils"
-
-export function StatusBanner({
-  message,
-  variant,
-}: {
-  message: string
-  variant: "error" | "notice"
-}) {
-  const Icon = variant === "error" ? AlertCircle : Info
-
+export function StatusBanner({ message }: { message: string }) {
   return (
     <div
-      className={cn(
-        "mb-6 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm text-foreground",
-        variant === "error"
-          ? "border-accent/40 bg-accent/10"
-          : "border-primary/40 bg-primary/10"
-      )}
+      className="mb-6 flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-foreground"
       role="status"
     >
-      <Icon
-        className={cn(
-          "h-4 w-4 shrink-0",
-          variant === "error" ? "text-accent" : "text-primary"
-        )}
-        aria-hidden
-      />
+      <AlertCircle className="h-4 w-4 shrink-0 text-accent" aria-hidden />
       <span className="font-medium">{message}</span>
     </div>
   )
